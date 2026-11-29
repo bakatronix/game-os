@@ -83,13 +83,15 @@ export default {
     // that name). resolveOverride avoids looping back through the proxy.
     const originIp = env.NAMECHEAP_ORIGIN;
     if (!originIp) return misconfigured();
-    const proxied = new Request(request);
-    proxied.headers.set("Host", url.host);
-    proxied.headers.set("X-Forwarded-Host", url.host);
-    proxied.headers.set("X-Forwarded-Proto", "https");
+    // Copy the headers only: `new Request(request)` would take the body, and
+    // reading request.body afterwards throws, so every POST failed (error 1101).
+    const headers = new Headers(request.headers);
+    headers.set("Host", url.host);
+    headers.set("X-Forwarded-Host", url.host);
+    headers.set("X-Forwarded-Proto", "https");
     const res = await fetch(request.url, {
       method: request.method,
-      headers: proxied.headers,
+      headers,
       body: request.body,
       redirect: "manual",
       cf: { resolveOverride: originIp, cacheEverything: false },
