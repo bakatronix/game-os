@@ -1,4 +1,6 @@
 import { signIn } from "@/auth";
+import { UNCONFIRMED_EMAIL } from "@/auth.config";
+import { safeCallback, toolNameFor } from "@/lib/safe-callback";
 
 const SAND = "#f0e3c3";
 const SAND_DEEP = "#e6d6b7";
@@ -9,11 +11,15 @@ const TEAL = "#3b8d83";
 const ORANGE = "#e3683f";
 const ORANGE_DEEP = "#b84c27";
 
-export default function LoginPage({
+export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string; provider?: string }>;
 }) {
+  const params = await searchParams;
+  const redirectTo = safeCallback(params.callbackUrl);
+  const tool = toolNameFor(redirectTo);
+  const notice = signInNotice(params.error, params.provider);
   return (
     <main
       style={{
@@ -73,9 +79,41 @@ export default function LoginPage({
             color: INK_MUTED,
           }}
         >
-          Sign in to open your studio dashboard.
+          {tool ? `Sign in to open ${tool}.` : "Sign in to open your studio dashboard."}
+        </p>
+        <p
+          style={{
+            margin: "6px auto 0",
+            maxWidth: 380,
+            fontSize: 13,
+            color: INK_MUTED,
+          }}
+        >
+          Game OS is a set of tools from Llama &amp; Griffin that helps indie studios price, test and launch
+          their games.
         </p>
       </div>
+
+      {notice && (
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            width: "100%",
+            maxWidth: 360,
+            boxSizing: "border-box",
+            padding: "12px 14px",
+            fontSize: 14,
+            lineHeight: "20px",
+            color: INK,
+            background: CREAM,
+            border: `1px solid ${ORANGE_DEEP}`,
+            borderRadius: 3,
+          }}
+        >
+          {notice}
+        </p>
+      )}
 
       <div
         style={{
@@ -89,30 +127,60 @@ export default function LoginPage({
         <form
           action={async () => {
             "use server";
-            await signIn("google", { redirectTo: "/game-os" });
+            await signIn("google", { redirectTo });
           }}
         >
           <button type="submit" style={buttonStyle(ORANGE_DEEP, CREAM)}>
             Continue with Google
           </button>
         </form>
-        <form
-          action={async () => {
-            "use server";
-            await signIn("discord", { redirectTo: "/game-os" });
-          }}
+        {/* Local development only: the test sign-in exists only when ENABLE_TEST_AUTH=true,
+            which is never set on the live site. Lets contributors run the app without
+            creating Google or Discord sign-in apps. */}
+        {process.env.ENABLE_TEST_AUTH === "true" && (
+          <form
+            action={async () => {
+              "use server";
+              await signIn("test", { redirectTo });
+            }}
+          >
+            <button type="submit" style={buttonStyle(INK_MUTED, CREAM)}>
+              Continue as test user (local only)
+            </button>
+          </form>
+        )}
+        {/* Discord sign-in is paused until its OAuth setup is fixed; the provider stays configured. */}
+        <button
+          type="button"
+          disabled
+          aria-disabled="true"
+          title="Discord sign-in is under construction. Use Google for now."
+          style={{ ...buttonStyle(TEAL, CREAM), opacity: 0.45, cursor: "not-allowed" }}
         >
-          <button type="submit" style={buttonStyle(TEAL, CREAM)}>
-            Continue with Discord
-          </button>
-        </form>
+          Continue with Discord &middot; under construction
+        </button>
       </div>
 
       <p style={{ fontSize: 12, color: INK_MUTED, maxWidth: 360, textAlign: "center" }}>
-        By signing in you agree to the terms and privacy policy. Demo data only.
+        We only use your Google or Discord name and email to sign you in. Read our{" "}
+        <a href="/login/privacy" style={{ color: ORANGE_DEEP }}>
+          privacy policy
+        </a>
+        .
       </p>
     </main>
   );
+}
+
+/** Why the last sign-in was refused, from /login?error=…&provider=… (set by
+ *  the signIn callback in auth.config.ts). Only known values are shown. */
+function signInNotice(error?: string, provider?: string): string | null {
+  if (error !== UNCONFIRMED_EMAIL) return null;
+  if (provider === "discord")
+    return "We couldn't sign you in because your email address isn't confirmed in Discord yet. Confirm it in Discord, then try again.";
+  if (provider === "google")
+    return "We couldn't sign you in because your email address isn't confirmed with Google yet. Confirm it in your Google account, then try again.";
+  return "We couldn't sign you in because your email address isn't confirmed yet. Confirm it, then try again.";
 }
 
 function buttonStyle(bg: string, fg: string): React.CSSProperties {

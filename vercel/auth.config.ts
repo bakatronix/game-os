@@ -39,6 +39,10 @@ const baseCookie = {
   domain: COOKIE_DOMAIN,
 };
 
+/** The /login?error= value for a sign-in refused because the provider hasn't
+ *  confirmed the person's email address. The login page explains it. */
+export const UNCONFIRMED_EMAIL = "unconfirmed-email";
+
 export default {
   cookies: {
     sessionToken: { name: "authjs.session-token", options: baseCookie },
@@ -62,6 +66,24 @@ export default {
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
   callbacks: {
+    // Only let someone in with an email address their provider has confirmed.
+    // Discord accepts any address at sign-up and only marks it verified once
+    // the owner clicks the link it sends, so without this check anyone could
+    // open a Game OS account under someone else's address. A refused sign-in
+    // goes back to /login with a message, and no account is created.
+    async signIn({ account, profile }) {
+      switch (account?.provider) {
+        case "discord":
+          return profile?.verified === true || `/login?error=${UNCONFIRMED_EMAIL}&provider=discord`;
+        case "google":
+          return profile?.email_verified === true || `/login?error=${UNCONFIRMED_EMAIL}&provider=google`;
+        case "test":
+          // Local test sign-in; the provider only exists when ENABLE_TEST_AUTH=true.
+          return process.env.ENABLE_TEST_AUTH === "true";
+        default:
+          return false;
+      }
+    },
     async jwt({ token, user }) {
       if (user) token.id = user.id;
       return token;
