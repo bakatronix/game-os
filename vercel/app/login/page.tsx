@@ -1,4 +1,5 @@
 import { signIn } from "@/auth";
+import { UNCONFIRMED_EMAIL } from "@/auth.config";
 import { safeCallback, toolNameFor } from "@/lib/safe-callback";
 
 const SAND = "#f0e3c3";
@@ -13,10 +14,12 @@ const ORANGE_DEEP = "#b84c27";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string; provider?: string }>;
 }) {
-  const redirectTo = safeCallback((await searchParams).callbackUrl);
+  const params = await searchParams;
+  const redirectTo = safeCallback(params.callbackUrl);
   const tool = toolNameFor(redirectTo);
+  const notice = signInNotice(params.error, params.provider);
   return (
     <main
       style={{
@@ -91,6 +94,27 @@ export default async function LoginPage({
         </p>
       </div>
 
+      {notice && (
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            width: "100%",
+            maxWidth: 360,
+            boxSizing: "border-box",
+            padding: "12px 14px",
+            fontSize: 14,
+            lineHeight: "20px",
+            color: INK,
+            background: CREAM,
+            border: `1px solid ${ORANGE_DEEP}`,
+            borderRadius: 3,
+          }}
+        >
+          {notice}
+        </p>
+      )}
+
       <div
         style={{
           width: "100%",
@@ -146,6 +170,17 @@ export default async function LoginPage({
       </p>
     </main>
   );
+}
+
+/** Why the last sign-in was refused, from /login?error=…&provider=… (set by
+ *  the signIn callback in auth.config.ts). Only known values are shown. */
+function signInNotice(error?: string, provider?: string): string | null {
+  if (error !== UNCONFIRMED_EMAIL) return null;
+  if (provider === "discord")
+    return "We couldn't sign you in because your email address isn't confirmed in Discord yet. Confirm it in Discord, then try again.";
+  if (provider === "google")
+    return "We couldn't sign you in because your email address isn't confirmed with Google yet. Confirm it in your Google account, then try again.";
+  return "We couldn't sign you in because your email address isn't confirmed yet. Confirm it, then try again.";
 }
 
 function buttonStyle(bg: string, fg: string): React.CSSProperties {
