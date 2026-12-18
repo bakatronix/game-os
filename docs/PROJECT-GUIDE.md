@@ -59,6 +59,7 @@ Newest first. All deployed and on the `game-spine` branch.
 
 | Date | Work |
 |---|---|
+| Dec 18 | Security updates: Next.js 15.5.31 and Drizzle 0.45.4; Google and Discord sign-ins are refused until the provider has confirmed the person's email address |
 | Nov 26 | Stopped tools losing work: thesis edit conflicts are refused instead of silently overwritten; Pricing Calculator "Start fresh" really clears, shared links open read-only, one workbook per game |
 | Nov 26 | Admin server actions check permissions when called (any signed-in user could previously change tool access) |
 | Nov 26 | Five-agent QA pass over every tool, auth and the APIs; findings listed under Open items |
